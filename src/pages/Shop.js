@@ -46,6 +46,15 @@ const DEFAULT_PRODUCTS = [
     sizes: ["S", "M", "L", "XL"],
     image: Blueshirt,
   },
+  {
+    id: 6,
+    name: "Navy Blue Shirt ",
+    category: "Shirts",
+    price: 1299,
+    sizes: ["S", "M", "L", "XL"],
+    image: Blueshirt,
+  },
+  
 ];
 
 function loadProductsFromStorage() {
