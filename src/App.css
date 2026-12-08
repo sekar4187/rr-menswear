@@ -20,6 +20,7 @@ main {
   min-height: 65vh;
   height: auto;
   overflow: visible;
+  padding-top: 76px; /* Space below fixed header */
 }
 
 /* Royal Heritage Display Headings */
@@ -33,17 +34,19 @@ main {
   letter-spacing: 2px;
 }
 
-/* Header & Navbar */
+/* Fixed Header & Navbar */
 .rr-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 8%;
+  padding: 14px 6%;
+  width: 100%;
   background: #ffffff;
   border-bottom: 1px solid #eeeeee;
-  position:fixed;
+  position: fixed;
   top: 0;
-  z-index: 100;
+  left: 0;
+  z-index: 1000;
 }
 
 .rr-logo {
@@ -56,7 +59,8 @@ main {
 
 .rr-nav {
   display: flex;
-  gap: 28px;
+  align-items: center;
+  gap: 24px;
 }
 
 .rr-nav a {
@@ -253,7 +257,7 @@ main {
   flex-wrap: wrap;
 }
 
-/* Shop Page, Bag & Razorpay Checkout */
+/* Shop Page, Bag & Checkout */
 .shop-top {
   display: flex;
   justify-content: space-between;
@@ -553,32 +557,7 @@ main {
   color: #888888;
 }
 
-/* Mobile Responsiveness */
-@media (max-width: 768px) {
-  .rr-header {
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 5%;
-  }
-
-  .rr-nav {
-    gap: 16px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .hero-banner {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-content h1 {
-    font-size: 2rem;
-  }
-
-  .hero-image img {
-    height: 320px;
-  }
-}
+/* Custom Brand Logo */
 .rr-custom-logo {
   display: inline-flex;
   align-items: center;
@@ -601,14 +580,14 @@ main {
 }
 
 .rr-letter-r {
-  font-family:Georgia;
+  font-family: Georgia, serif;
   font-size: 2rem;
   font-weight: 900;
   letter-spacing: 0.5px;
 }
 
 .rr-amp {
-  font-family: "Times New Roman", Times,;
+  font-family: "Times New Roman", Times, serif;
   font-size: 1rem;
   font-weight: 900;
   margin: 0 3px;
@@ -623,7 +602,10 @@ main {
   letter-spacing: 4px;
   text-transform: uppercase;
   margin-top: 4px;
-}.rr-login-page {
+}
+
+/* Auth / Login Page */
+.rr-login-page {
   min-height: 70vh;
   display: flex;
   align-items: center;
@@ -710,8 +692,12 @@ main {
   font-weight: 600;
 }
 
+.rr-user-greeting {
+  font-weight: 600;
+}
+
 .rr-logout-btn {
-  padding: 5px 10px;
+  padding: 6px 12px;
   border-radius: 5px;
   border: 1px solid #111111;
   background: transparent;
@@ -724,12 +710,20 @@ main {
   background: #c81e1e;
   border-color: #c81e1e;
   color: #ffffff;
-}.rr-search-wrap {
+}
+
+/* Search & Address Grid */
+.rr-search-wrap {
+  position: sticky;
+  top: 72px;
+  z-index: 900;
+  background: #ffffff;
+  padding: 10px 0;
+  margin: 0 0 16px 0;
   display: flex;
   align-items: center;
   gap: 8px;
   max-width: 440px;
-  margin: 16px 0;
 }
 
 .rr-search-input {
@@ -752,18 +746,45 @@ main {
 .no-products-box {
   padding: 28px 16px;
   text-align: center;
-}.rr-user-greeting {
-  font-weight: 600;
 }
 
-.rr-logout-btn {
-  padding: 6px 12px;
-  cursor: pointer;
-}.address-fields-grid {
+.address-fields-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 12px;
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+  main {
+    padding-top: 112px; /* Stacked mobile header height */
+  }
+
+  .rr-header {
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 5%;
+  }
+
+  .rr-nav {
+    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    font-size: 0.88rem;
+  }
+
+  .hero-banner {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-content h1 {
+    font-size: 2rem;
+  }
+
+  .hero-image img {
+    height: 320px;
+  }
 }
 
 @media (max-width: 600px) {

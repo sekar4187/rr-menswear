@@ -1,25 +1,21 @@
 import React from "react";
 
-function SearchBar({
-  searchTerm,
-  setSearchTerm,
-  placeholder = "Search products...",
-}) {
+function SearchBar({ searchQuery = "", setSearchQuery = () => {} }) {
   return (
+    
     <div className="rr-search-wrap">
       <input
         type="text"
         className="rr-search-input"
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        placeholder={placeholder}
-        aria-label="Search R&R Menswear products"
+        placeholder="Search to products..."
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
       />
-      {searchTerm && (
+      {searchQuery && (
         <button
           type="button"
           className="rr-search-clear-btn"
-          onClick={() => setSearchTerm("")}
+          onClick={() => setSearchQuery("")}
         >
           Clear
         </button>
