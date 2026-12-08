@@ -65,6 +65,14 @@ const DEFAULT_PRODUCTS = [
     sizes: ["S", "M", "L", "XL"],
     image: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=600",
   },
+  {
+    id: "8",
+    name: "Olive Linen Shirt",
+    category: "Shirts",
+    price: 1399,
+    sizes: ["S", "M", "L", "XL"],
+    image: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=600",
+  },
 ];
 
 function normalizeProducts(list) {
