@@ -20,6 +20,10 @@ export function logoutSavedUser() {
   window.dispatchEvent(new Event("rr-auth-change"));
 }
 
+function generateSixDigitOtp() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
 function detectRole(phone, emailOrPhone) {
   const cleanPhone = (phone || "").trim();
   const cleanId = (emailOrPhone || "").trim().toLowerCase();
@@ -47,12 +51,28 @@ function Login() {
     newPassword: "",
     confirmPassword: "",
   });
+
+  const [otpSent, setOtpSent] = useState(false);
+  const [generatedOtp, setGeneratedOtp] = useState("");
+  const [enteredOtp, setEnteredOtp] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+
+  const resetOtpFlow = () => {
+    setOtpSent(false);
+    setGeneratedOtp("");
+    setEnteredOtp("");
+  };
 
   const clearMessages = () => {
     setErrorMsg("");
     setSuccessMsg("");
+  };
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    resetOtpFlow();
+    clearMessages();
   };
 
   const handleChange = (e) => {
@@ -107,15 +127,65 @@ function Login() {
     }
   };
 
+  // Step 1 of Registration: Validate duplicate email/phone and send OTP
+  const handleSendRegisterOtp = () => {
+    clearMessages();
+
+    const cleanName = formData.name.trim();
+    const cleanPhone = formData.phone.trim();
+    const cleanEmail = formData.emailOrPhone.trim().toLowerCase();
+
+    if (!cleanName || !cleanPhone || !cleanEmail || formData.password.length < 4) {
+      setErrorMsg(
+        "Please enter full name, phone number, email address, and a password (at least 4 characters)."
+      );
+      return;
+    }
+
+    const users = getUsersList();
+    const alreadyExists = users.some(
+      (u) =>
+        u.phone === cleanPhone ||
+        (u.emailOrPhone && u.emailOrPhone.toLowerCase() === cleanEmail)
+    );
+
+    if (alreadyExists) {
+      setErrorMsg(
+        "This phone number or email is already registered. Only one account is allowed per customer."
+      );
+      return;
+    }
+
+    const otp = generateSixDigitOtp();
+    setGeneratedOtp(otp);
+    setEnteredOtp("");
+    setOtpSent(true);
+    setSuccessMsg(`Registration OTP sent to ${cleanEmail} (Demo OTP: ${otp})`);
+  };
+
+  // Step 2 of Registration: Verify OTP and create single account
   const handleRegister = async (e) => {
     e.preventDefault();
     clearMessages();
+
+    if (!otpSent) {
+      handleSendRegisterOtp();
+      return;
+    }
+
+    if (enteredOtp.trim() !== generatedOtp) {
+      setErrorMsg("Invalid OTP. Please enter the 6-digit registration OTP.");
+      return;
+    }
+
     const users = getUsersList();
+    const cleanPhone = formData.phone.trim();
+    const cleanEmail = formData.emailOrPhone.trim().toLowerCase();
 
     const alreadyExists = users.some(
       (u) =>
-        u.phone === formData.phone.trim() ||
-        u.emailOrPhone.toLowerCase() === formData.emailOrPhone.trim().toLowerCase()
+        u.phone === cleanPhone ||
+        (u.emailOrPhone && u.emailOrPhone.toLowerCase() === cleanEmail)
     );
 
     if (alreadyExists) {
@@ -123,21 +193,23 @@ function Login() {
       return;
     }
 
-    const role = detectRole(formData.phone, formData.emailOrPhone);
+    const role = detectRole(cleanPhone, cleanEmail);
     const newUser = {
       name: formData.name.trim(),
-      phone: formData.phone.trim(),
-      emailOrPhone: formData.emailOrPhone.trim(),
+      phone: cleanPhone,
+      emailOrPhone: cleanEmail,
       password: formData.password,
       role,
       registeredAt: new Date().toLocaleString("en-IN"),
     };
 
     localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify([...users, newUser]));
+    resetOtpFlow();
     await notifyOwner("New Customer Registered", newUser);
     completeAuth(newUser);
   };
 
+  // Customer / Owner Login
   const handleLogin = async (e) => {
     e.preventDefault();
     clearMessages();
@@ -146,8 +218,8 @@ function Login() {
 
     const matchedUser = users.find(
       (u) =>
-        (u.emailOrPhone.toLowerCase() === identifier ||
-          u.phone.toLowerCase() === identifier) &&
+        ((u.emailOrPhone && u.emailOrPhone.toLowerCase() === identifier) ||
+          (u.phone && u.phone.toLowerCase() === identifier)) &&
         u.password === formData.password
     );
 
@@ -165,9 +237,49 @@ function Login() {
     completeAuth(userWithRole);
   };
 
+  // Step 1 of Forgot Password: Check registered user and send OTP
+  const handleSendResetOtp = () => {
+    clearMessages();
+
+    const identifier = forgotData.identifier.trim().toLowerCase();
+    if (!identifier) {
+      setErrorMsg("Please enter your registered email or phone number.");
+      return;
+    }
+
+    const users = getUsersList();
+    const existingUser = users.find(
+      (u) =>
+        (u.emailOrPhone && u.emailOrPhone.toLowerCase() === identifier) ||
+        (u.phone && u.phone.toLowerCase() === identifier)
+    );
+
+    if (!existingUser) {
+      setErrorMsg("No account found with this email or phone number.");
+      return;
+    }
+
+    const otp = generateSixDigitOtp();
+    setGeneratedOtp(otp);
+    setEnteredOtp("");
+    setOtpSent(true);
+    setSuccessMsg(`Reset OTP sent to ${existingUser.emailOrPhone} (Demo OTP: ${otp})`);
+  };
+
+  // Step 2 of Forgot Password: Verify OTP and update password
   const handleForgotPassword = (e) => {
     e.preventDefault();
     clearMessages();
+
+    if (!otpSent) {
+      handleSendResetOtp();
+      return;
+    }
+
+    if (enteredOtp.trim() !== generatedOtp) {
+      setErrorMsg("Invalid OTP. Please enter the 6-digit reset OTP.");
+      return;
+    }
 
     const identifier = forgotData.identifier.trim().toLowerCase();
     const newPwd = forgotData.newPassword;
@@ -217,6 +329,7 @@ function Login() {
       newPassword: "",
       confirmPassword: "",
     });
+    resetOtpFlow();
     setMode("login");
     setSuccessMsg("Password updated successfully! Please log in with your new password.");
   };
@@ -271,10 +384,7 @@ function Login() {
         <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
           <button
             type="button"
-            onClick={() => {
-              setMode("login");
-              clearMessages();
-            }}
+            onClick={() => switchMode("login")}
             style={{
               flex: 1,
               padding: "8px",
@@ -285,10 +395,7 @@ function Login() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setMode("register");
-              clearMessages();
-            }}
+            onClick={() => switchMode("register")}
             style={{
               flex: 1,
               padding: "8px",
@@ -331,6 +438,7 @@ function Login() {
             placeholder="Full Name"
             value={formData.name}
             onChange={handleChange}
+            disabled={otpSent}
             required
           />
           <input
@@ -339,6 +447,7 @@ function Login() {
             placeholder="Phone / WhatsApp Number"
             value={formData.phone}
             onChange={handleChange}
+            disabled={otpSent}
             required
           />
           <input
@@ -347,6 +456,7 @@ function Login() {
             placeholder="Email Address"
             value={formData.emailOrPhone}
             onChange={handleChange}
+            disabled={otpSent}
             required
           />
           <input
@@ -355,9 +465,33 @@ function Login() {
             placeholder="Create Password"
             value={formData.password}
             onChange={handleChange}
+            disabled={otpSent}
             required
           />
-          <button type="submit">Register &amp; Continue</button>
+
+          {!otpSent ? (
+            <button type="button" onClick={handleSendRegisterOtp}>
+              Send OTP
+            </button>
+          ) : (
+            <>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="Enter 6-digit OTP"
+                value={enteredOtp}
+                onChange={(e) =>
+                  setEnteredOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                required
+              />
+              <button type="submit">Verify OTP &amp; Register</button>
+              <button type="button" onClick={resetOtpFlow}>
+                Change Details
+              </button>
+            </>
+          )}
         </form>
       ) : mode === "login" ? (
         <form
@@ -388,8 +522,7 @@ function Login() {
                 ...prev,
                 identifier: formData.emailOrPhone,
               }));
-              setMode("forgot");
-              clearMessages();
+              switchMode("forgot");
             }}
             style={{
               background: "none",
@@ -415,31 +548,50 @@ function Login() {
             placeholder="Registered Email or Phone Number"
             value={forgotData.identifier}
             onChange={handleForgotChange}
+            disabled={otpSent}
             required
           />
-          <input
-            type="password"
-            name="newPassword"
-            placeholder="New Password"
-            value={forgotData.newPassword}
-            onChange={handleForgotChange}
-            required
-          />
-          <input
-            type="password"
-            name="confirmPassword"
-            placeholder="Confirm New Password"
-            value={forgotData.confirmPassword}
-            onChange={handleForgotChange}
-            required
-          />
-          <button type="submit">Update Password</button>
+
+          {!otpSent ? (
+            <button type="button" onClick={handleSendResetOtp}>
+              Send OTP
+            </button>
+          ) : (
+            <>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="Enter 6-digit OTP"
+                value={enteredOtp}
+                onChange={(e) =>
+                  setEnteredOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                required
+              />
+              <input
+                type="password"
+                name="newPassword"
+                placeholder="New Password"
+                value={forgotData.newPassword}
+                onChange={handleForgotChange}
+                required
+              />
+              <input
+                type="password"
+                name="confirmPassword"
+                placeholder="Confirm New Password"
+                value={forgotData.confirmPassword}
+                onChange={handleForgotChange}
+                required
+              />
+              <button type="submit">Update Password</button>
+            </>
+          )}
+
           <button
             type="button"
-            onClick={() => {
-              setMode("login");
-              clearMessages();
-            }}
+            onClick={() => switchMode("login")}
             style={{
               background: "none",
               border: "none",

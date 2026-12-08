@@ -51,7 +51,9 @@ function CheckoutForm({ total, onCompleteOrder }) {
 
     const razorpayKey = process.env.REACT_APP_RAZORPAY_KEY_ID;
     if (!razorpayKey) {
-      alert("REACT_APP_RAZORPAY_KEY_ID missing in .env. Restart npm start after saving .env.");
+      alert(
+        "REACT_APP_RAZORPAY_KEY_ID is missing in .env. Restart npm start after saving .env."
+      );
       return;
     }
 
@@ -60,7 +62,7 @@ function CheckoutForm({ total, onCompleteOrder }) {
 
     if (!scriptReady || !window.Razorpay) {
       setPaying(false);
-      alert("Razorpay SDK load aagala. Internet connection check pannunga.");
+      alert("Razorpay SDK could not load. Please check your internet connection.");
       return;
     }
 
@@ -116,7 +118,7 @@ function CheckoutForm({ total, onCompleteOrder }) {
     } catch (err) {
       console.error("Razorpay open error:", err);
       setPaying(false);
-      alert("Razorpay popup open panumbodhu error vandhadhu. Retry pannunga.");
+      alert("Unable to open Razorpay checkout right now. Please try again.");
     }
   };
 

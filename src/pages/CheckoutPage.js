@@ -1,34 +1,81 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import CheckoutForm from "../components/CheckoutForm";
+
+const CART_STORAGE_KEY = "rr_menswear_cart";
+
+function normalizeCartList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList.map((item) => {
+    const qty = Math.max(1, Number(item.qty ?? item.quantity ?? 1) || 1);
+    const price = Math.max(0, Number(item.price) || 0);
+    return {
+      ...item,
+      chosenSize: item.chosenSize || item.size || "M",
+      qty,
+      price,
+    };
+  });
+}
 
 function CheckoutPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [cart, setCart] = useState(location.state?.cart || []);
+
+  const [cart, setCart] = useState(() => {
+    if (Array.isArray(location.state?.cart) && location.state.cart.length > 0) {
+      return normalizeCartList(location.state.cart);
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY));
+      return normalizeCartList(saved);
+    } catch {
+      return [];
+    }
+  });
+
   const [orderPlaced, setOrderPlaced] = useState(null);
 
-  const updateQty = (index, delta) => {
-    const updated = [...cart];
-    const nextQty = updated[index].qty + delta;
-    if (nextQty <= 0) {
-      updated.splice(index, 1);
-    } else {
-      updated[index].qty = nextQty;
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // Ignore storage quota errors
     }
-    setCart(updated);
+  }, [cart]);
+
+  const updateQty = (index, delta) => {
+    setCart((prev) => {
+      const updated = [...prev];
+      const currentItem = updated[index];
+      if (!currentItem) return prev;
+      const nextQty = (Number(currentItem.qty) || 1) + delta;
+      if (nextQty <= 0) {
+        updated.splice(index, 1);
+      } else {
+        updated[index] = { ...currentItem, qty: nextQty };
+      }
+      return updated;
+    });
   };
 
-  const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const removeItem = (index) => {
+    setCart((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const total = cart.reduce(
+    (sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1),
+    0
+  );
 
   const handleCompleteOrder = async (orderInfo) => {
     const itemsListText = cart
-      .map(
-        (item) =>
-          `${item.name} (Size: ${item.chosenSize}) x${item.qty} - ₹${
-            item.price * item.qty
-          }`
-      )
+      .map((item) => {
+        const sizeLabel = item.chosenSize || item.size || "M";
+        const qtyVal = Number(item.qty) || 1;
+        const priceVal = Number(item.price) || 0;
+        return `${item.name} (Size: ${sizeLabel}) x${qtyVal} - ₹${priceVal * qtyVal}`;
+      })
       .join("\n");
 
     const ownerAddress =
@@ -115,47 +162,56 @@ function CheckoutPage() {
         cart.length > 0 && (
           <div className="checkout-panel">
             <div className="checkout-bag-list">
-              {cart.map((item, index) => (
-                <div
-                  className="checkout-bag-item"
-                  key={`${item.id}-${item.chosenSize}-${index}`}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "14px",
-                    marginBottom: "14px",
-                  }}
-                >
-                  <img
-                    src={item.image}
-                    alt={item.name}
+              {cart.map((item, index) => {
+                const sizeLabel = item.chosenSize || item.size || "M";
+                const qtyVal = Number(item.qty) || 1;
+                const priceVal = Number(item.price) || 0;
+
+                return (
+                  <div
+                    className="checkout-bag-item"
+                    key={`${item.id}-${sizeLabel}-${index}`}
                     style={{
-                      width: "76px",
-                      height: "92px",
-                      objectFit: "cover",
-                      borderRadius: "8px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "14px",
+                      marginBottom: "14px",
                     }}
-                  />
-                  <div style={{ flex: 1 }}>
-                    <h4 style={{ margin: 0 }}>{item.name}</h4>
-                    <p style={{ margin: "4px 0" }}>
-                      Size: <strong>{item.chosenSize}</strong> | ₹{item.price} each
-                    </p>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <button type="button" onClick={() => updateQty(index, -1)}>
-                        -
-                      </button>
-                      <span>{item.qty}</span>
-                      <button type="button" onClick={() => updateQty(index, 1)}>
-                        +
-                      </button>
-                      <strong style={{ marginLeft: "auto" }}>
-                        ₹{item.price * item.qty}
-                      </strong>
+                  >
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      style={{
+                        width: "76px",
+                        height: "92px",
+                        objectFit: "cover",
+                        borderRadius: "8px",
+                      }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <h4 style={{ margin: 0 }}>{item.name}</h4>
+                      <p style={{ margin: "4px 0" }}>
+                        Size: <strong>{sizeLabel}</strong> | ₹{priceVal} each
+                      </p>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <button type="button" onClick={() => updateQty(index, -1)}>
+                          -
+                        </button>
+                        <span>{qtyVal}</span>
+                        <button type="button" onClick={() => updateQty(index, 1)}>
+                          +
+                        </button>
+                        <button type="button" onClick={() => removeItem(index)}>
+                          Remove
+                        </button>
+                        <strong style={{ marginLeft: "auto" }}>
+                          ₹{priceVal * qtyVal}
+                        </strong>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <CheckoutForm total={total} onCompleteOrder={handleCompleteOrder} />

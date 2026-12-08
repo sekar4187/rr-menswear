@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import SearchBar from "../components/SearchBar";
 import Blueshirt from "../assets/shirt.jpg";
 
+const API_URL = "https://6b16c3fc4dc1db2e1e17ca15.mockapi.io/products";
 const PRODUCTS_STORAGE_KEY = "rr_menswear_products";
+const CART_STORAGE_KEY = "rr_menswear_cart";
 
 const DEFAULT_PRODUCTS = [
   {
-    id: 1,
+    id: "1",
     name: "Classic Black Tee",
     category: "T-Shirts",
     price: 699,
@@ -15,7 +18,7 @@ const DEFAULT_PRODUCTS = [
     image: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=600",
   },
   {
-    id: 2,
+    id: "2",
     name: "Indigo Slim Denim",
     category: "Jeans",
     price: 1599,
@@ -23,7 +26,7 @@ const DEFAULT_PRODUCTS = [
     image: "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=600",
   },
   {
-    id: 3,
+    id: "3",
     name: "Minimal Utility Jacket",
     category: "Jackets",
     price: 2299,
@@ -31,315 +34,292 @@ const DEFAULT_PRODUCTS = [
     image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=600",
   },
   {
-    id: 4,
-    name: "Navy Blue Shirt ",
+    id: "4",
+    name: "Navy Blue Shirt",
     category: "Shirts",
     price: 1299,
     sizes: ["S", "M", "L", "XL"],
     image: Blueshirt,
   },
   {
-    id: 5,
-    name: "Navy Blue Shirt ",
+    id: "5",
+    name: "Navy Blue Shirt",
     category: "Shirts",
     price: 1299,
     sizes: ["S", "M", "L", "XL"],
     image: Blueshirt,
   },
   {
-    id: 6,
-    name: "Navy Blue Shirt ",
+    id: "6",
+    name: "Navy Blue Shirt",
     category: "Shirts",
     price: 1299,
     sizes: ["S", "M", "L", "XL"],
     image: Blueshirt,
   },
-  
+  {
+    id: "7",
+    name: "Olive Linen Shirt",
+    category: "Shirts",
+    price: 1399,
+    sizes: ["S", "M", "L", "XL"],
+    image: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=600",
+  },
 ];
 
-function loadProductsFromStorage() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PRODUCTS_STORAGE_KEY) || "null");
-    if (Array.isArray(saved) && saved.length > 0) {
-      return saved;
-    }
-  } catch {
-    // Fallback to default products
-  }
-  return DEFAULT_PRODUCTS;
+function normalizeProducts(list) {
+  return list.map((item, idx) => ({
+    id: String(item.id ?? idx + 1),
+    name: item.name || "Menswear Item",
+    category: item.category || "Shirts",
+    price: Number(item.price) || 0,
+    sizes: Array.isArray(item.sizes)
+      ? item.sizes
+      : typeof item.sizes === "string" && item.sizes.trim()
+      ? item.sizes.split(",").map((s) => s.trim())
+      : ["S", "M", "L", "XL"],
+    image: item.image || Blueshirt,
+  }));
 }
 
 function Shop() {
   const navigate = useNavigate();
-  const [products, setProducts] = useState(() => loadProductsFromStorage());
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newProduct, setNewProduct] = useState({
-    name: "",
-    category: "Shirts",
-    price: "",
-    sizesText: "S, M, L, XL",
-    image: "",
+
+  const [products, setProducts] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PRODUCTS_STORAGE_KEY));
+      return Array.isArray(saved) && saved.length > 0
+        ? normalizeProducts(saved)
+        : DEFAULT_PRODUCTS;
+    } catch {
+      return DEFAULT_PRODUCTS;
+    }
   });
 
-  const [category, setCategory] = useState("All");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [cart, setCart] = useState(() => {
+    try {
+      const savedCart = JSON.parse(localStorage.getItem(CART_STORAGE_KEY));
+      return Array.isArray(savedCart) ? savedCart : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedSizes, setSelectedSizes] = useState({});
-  const [cart, setCart] = useState([]);
+  const [toastMessage, setToastMessage] = useState("");
 
   useEffect(() => {
-    try {
-      localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [products]);
+    axios
+      .get(API_URL)
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          const formatted = normalizeProducts(res.data);
+          setProducts(formatted);
+          localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(formatted));
+        }
+      })
+      .catch((err) => {
+        console.error("MockAPI fetch error:", err);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
 
   const categories = ["All", "Shirts", "T-Shirts", "Jeans", "Jackets"];
-  const normalizedQuery = searchTerm.trim().toLowerCase();
 
-  const visibleItems = products.filter((item) => {
-    const matchesCategory = category === "All" || item.category === category;
+  const filteredProducts = products.filter((product) => {
+    const matchesCategory =
+      selectedCategory === "All" ||
+      product.category.toLowerCase() === selectedCategory.toLowerCase();
+
     const matchesSearch =
-      !normalizedQuery ||
-      item.name.toLowerCase().includes(normalizedQuery) ||
-      item.category.toLowerCase().includes(normalizedQuery) ||
-      String(item.price).includes(normalizedQuery);
+      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.category.toLowerCase().includes(searchQuery.toLowerCase());
 
     return matchesCategory && matchesSearch;
   });
 
-  const pickSize = (id, size) => {
-    setSelectedSizes({ ...selectedSizes, [id]: size });
+  const handleSizeSelect = (productId, size) => {
+    setSelectedSizes((prev) => ({ ...prev, [productId]: size }));
   };
 
-  const handleAdd = (product) => {
-    const chosenSize = selectedSizes[product.id] || product.sizes[0];
-    const existingIndex = cart.findIndex(
-      (item) => item.id === product.id && item.chosenSize === chosenSize
+  const handleAddToCart = (product) => {
+    const chosenSize =
+      selectedSizes[product.id] || (product.sizes && product.sizes[0]) || "M";
+
+    let existingCart = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CART_STORAGE_KEY));
+      if (Array.isArray(parsed)) existingCart = parsed;
+    } catch {
+      existingCart = [];
+    }
+
+    const updatedCart = [...existingCart];
+    const existingIndex = updatedCart.findIndex(
+      (item) => String(item.id) === String(product.id) && item.size === chosenSize
     );
 
     if (existingIndex > -1) {
-      const updated = [...cart];
-      updated[existingIndex].qty += 1;
-      setCart(updated);
+      updatedCart[existingIndex] = {
+        ...updatedCart[existingIndex],
+        quantity: (updatedCart[existingIndex].quantity || 1) + 1,
+      };
     } else {
-      setCart([...cart, { ...product, chosenSize, qty: 1 }]);
-    }
-  };
-
-  const handleCreateProduct = (e) => {
-    e.preventDefault();
-    const numericPrice = Number(newProduct.price);
-    if (!newProduct.name.trim() || !numericPrice || numericPrice <= 0) {
-      alert("Product name and valid price enter pannunga.");
-      return;
+      updatedCart.push({
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.image,
+        size: chosenSize,
+        quantity: 1,
+      });
     }
 
-    const parsedSizes = newProduct.sizesText
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const created = {
-      id: Date.now(),
-      name: newProduct.name.trim(),
-      category: newProduct.category,
-      price: numericPrice,
-      sizes: parsedSizes.length > 0 ? parsedSizes : ["S", "M", "L", "XL"],
-      image: newProduct.image.trim() || Blueshirt,
-    };
-
-    setProducts((prev) => [created, ...prev]);
-    setNewProduct({
-      name: "",
-      category: "Shirts",
-      price: "",
-      sizesText: "S, M, L, XL",
-      image: "",
-    });
-    setShowAddForm(false);
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(updatedCart));
+    setCart(updatedCart);
+    setToastMessage(`${product.name} (${chosenSize}) added to cart`);
+    setTimeout(() => setToastMessage(""), 2500);
   };
 
-  const handleResetCatalog = () => {
-    localStorage.removeItem(PRODUCTS_STORAGE_KEY);
-    setProducts(DEFAULT_PRODUCTS);
-  };
-
-  const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
-  const handleGoToCheckout = () => {
-    if (cart.length === 0) {
-      alert("Please add at least one item to your bag first.");
-      return;
-    }
-    navigate("/checkout", { state: { cart } });
-  };
+  const totalCartItems = cart.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 1),
+    0
+  );
 
   return (
-    <section className="shop-page">
-      <div className="shop-top">
-        <div>
-          <h2>R&amp;R Shop</h2>
-          <p>Search or filter by category, pick your size, add to bag, and pay online.</p>
-        </div>
-
-        <div className="bag-actions">
-          <button
-            type="button"
-            className="cat-pill"
-            onClick={() => setShowAddForm((prev) => !prev)}
-          >
-            {showAddForm ? "Close Form" : "+ Add Product"}
-          </button>
-
-          <button
-            type="button"
-            className="cat-pill"
-            onClick={handleResetCatalog}
-          >
-            Reset Default Items
-          </button>
-
-          <div className="bag-summary">
-            Bag: <strong>{cart.reduce((s, i) => s + i.qty, 0)}</strong> items |{" "}
-            <strong>₹{total}</strong>
-          </div>
-          <button className="checkout-open-btn" onClick={handleGoToCheckout}>
-            Buy / Pay Now
-          </button>
-        </div>
+    <div style={{ padding: "24px", maxWidth: "1200px", margin: "0 auto" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+          marginBottom: "20px",
+        }}
+      >
+        <h2 style={{ margin: 0 }}>R&amp;R Menswear Shop</h2>
+        <button
+          type="button"
+          onClick={() => navigate("/checkout", { state: { cart } })}
+          style={{ padding: "8px 16px", cursor: "pointer" }}
+        >
+          Go to Cart ({totalCartItems}) / Checkout
+        </button>
       </div>
 
-      {showAddForm && (
-        <form
-          onSubmit={handleCreateProduct}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-            gap: "10px",
-            marginBottom: "20px",
-            padding: "16px",
-            border: "1px solid #ddd",
-            borderRadius: "8px",
-          }}
-        >
-          <input
-            type="text"
-            placeholder="Product Name (e.g. Olive Linen Shirt)"
-            value={newProduct.name}
-            onChange={(e) =>
-              setNewProduct((prev) => ({ ...prev, name: e.target.value }))
-            }
-            required
-          />
-          <select
-            value={newProduct.category}
-            onChange={(e) =>
-              setNewProduct((prev) => ({ ...prev, category: e.target.value }))
-            }
-          >
-            <option value="Shirts">Shirts</option>
-            <option value="T-Shirts">T-Shirts</option>
-            <option value="Jeans">Jeans</option>
-            <option value="Jackets">Jackets</option>
-          </select>
-          <input
-            type="number"
-            placeholder="Price (₹)"
-            value={newProduct.price}
-            onChange={(e) =>
-              setNewProduct((prev) => ({ ...prev, price: e.target.value }))
-            }
-            required
-          />
-          <input
-            type="text"
-            placeholder="Sizes (e.g. S, M, L, XL)"
-            value={newProduct.sizesText}
-            onChange={(e) =>
-              setNewProduct((prev) => ({ ...prev, sizesText: e.target.value }))
-            }
-          />
-          <input
-            type="text"
-            placeholder="Image URL (optional)"
-            value={newProduct.image}
-            onChange={(e) =>
-              setNewProduct((prev) => ({ ...prev, image: e.target.value }))
-            }
-          />
-          <button type="submit" className="add-bag-btn">
-            Save Product
-          </button>
-        </form>
-      )}
+      <SearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
 
-      <SearchBar
-        searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
-        placeholder="Search shirt, tee, denim, jacket..."
-      />
-
-      <div className="category-bar">
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", margin: "16px 0" }}>
         {categories.map((cat) => (
           <button
             key={cat}
-            className={category === cat ? "cat-pill active" : "cat-pill"}
-            onClick={() => setCategory(cat)}
+            type="button"
+            onClick={() => setSelectedCategory(cat)}
+            style={{
+              padding: "6px 14px",
+              cursor: "pointer",
+              fontWeight: selectedCategory === cat ? "bold" : "normal",
+            }}
           >
             {cat}
           </button>
         ))}
       </div>
 
-      {visibleItems.length === 0 ? (
-        <div className="no-products-box">
-          <p>No product found matching your search or category.</p>
-          <button
-            type="button"
-            className="cat-pill"
-            onClick={() => {
-              setSearchTerm("");
-              setCategory("All");
-            }}
-          >
-            Reset Filters
-          </button>
+      {toastMessage && (
+        <div
+          style={{
+            padding: "10px 14px",
+            marginBottom: "14px",
+            border: "1px solid #222",
+            backgroundColor: "#f5f5f5",
+          }}
+        >
+          {toastMessage}
         </div>
-      ) : (
-        <div className="shop-grid">
-          {visibleItems.map((product) => {
-            const activeSize = selectedSizes[product.id] || product.sizes[0];
-            return (
-              <div className="shop-card" key={product.id}>
-                <img src={product.image} alt={product.name} />
-                <div className="shop-card-body">
-                  <span className="item-cat">{product.category}</span>
-                  <h3>{product.name}</h3>
-                  <p className="item-price">₹{product.price}</p>
+      )}
 
-                  <div className="size-options">
-                    {product.sizes.map((sz) => (
+      {loading ? (
+        <p style={{ textAlign: "center", padding: "30px" }}>Loading products...</p>
+      ) : filteredProducts.length === 0 ? (
+        <p style={{ textAlign: "center", padding: "30px" }}>No products found.</p>
+      ) : (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
+            gap: "20px",
+          }}
+        >
+          {filteredProducts.map((product) => {
+            const activeSize =
+              selectedSizes[product.id] || (product.sizes && product.sizes[0]) || "M";
+
+            return (
+              <div
+                key={product.id}
+                style={{
+                  border: "1px solid #ddd",
+                  borderRadius: "8px",
+                  padding: "14px",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                }}
+              >
+                <div>
+                  <img
+                    src={product.image}
+                    alt={product.name}
+                    style={{
+                      width: "100%",
+                      height: "240px",
+                      objectFit: "cover",
+                      borderRadius: "6px",
+                    }}
+                  />
+                  <h3 style={{ margin: "10px 0 4px" }}>{product.name}</h3>
+                  <p style={{ margin: "0 0 6px", color: "#666" }}>{product.category}</p>
+                  <p style={{ margin: "0 0 10px", fontWeight: "bold" }}>₹{product.price}</p>
+
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    {product.sizes.map((size) => (
                       <button
-                        key={sz}
-                        className={activeSize === sz ? "size-chip active" : "size-chip"}
-                        onClick={() => pickSize(product.id, sz)}
+                        key={size}
+                        type="button"
+                        onClick={() => handleSizeSelect(product.id, size)}
+                        style={{
+                          padding: "4px 10px",
+                          cursor: "pointer",
+                          fontWeight: activeSize === size ? "bold" : "normal",
+                        }}
                       >
-                        {sz}
+                        {size}
                       </button>
                     ))}
                   </div>
-
-                  <button className="add-bag-btn" onClick={() => handleAdd(product)}>
-                    Add to Bag
-                  </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleAddToCart(product)}
+                  style={{ padding: "10px", cursor: "pointer", fontWeight: "bold" }}
+                >
+                  Add to Cart
+                </button>
               </div>
             );
           })}
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
